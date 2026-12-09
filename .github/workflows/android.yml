@@ -25,6 +25,34 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
+      - name: Route Maven Central through Google's mirror
+        # repo.maven.apache.org answers hosted runners 429 for minutes at a time.
+        # Google's public mirror serves the same artifacts (same checksums). The
+        # init script covers Gradle's own home and the one `pam mobile build` uses.
+        run: |
+          set -euo pipefail
+          for home in "${GRADLE_USER_HOME:-$HOME/.gradle}" "${PAM_NATIVE_GRADLE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pam-native/gradle}"; do
+            mkdir -p "$home/init.d"
+            cat >"$home/init.d/pam-maven-central-mirror.gradle" <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def central = { repo ->
+              repo instanceof MavenArtifactRepository &&
+                  repo.url.toString().replaceAll('/+$', '') == 'https://repo.maven.apache.org/maven2'
+          }
+          def redirect = { repositories ->
+              repositories.configureEach { repo -> if (central(repo)) repo.url = mirror }
+          }
+          beforeSettings { settings ->
+              redirect(settings.buildscript.repositories)
+              redirect(settings.pluginManagement.repositories)
+              redirect(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects {
+              redirect(buildscript.repositories)
+              redirect(repositories)
+          }
+          GRADLE
+          done
       - name: Install Android platform
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Download and verify published plugin API
