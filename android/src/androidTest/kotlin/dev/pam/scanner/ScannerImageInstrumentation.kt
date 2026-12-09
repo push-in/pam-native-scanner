@@ -26,8 +26,11 @@ import java.util.concurrent.TimeUnit
 
 class ScannerImageInstrumentation : Instrumentation() {
     private var generationOnly = false
+    /** Only the rotation contract: CI's emulator has a camera but no ML Kit model. */
+    private var rotationOnly = false
     override fun onCreate(arguments: Bundle?) {
         generationOnly = arguments?.getString("generationOnly") == "true"
+        rotationOnly = arguments?.getString("rotationOnly") == "true"
         super.onCreate(arguments)
         start()
     }
@@ -36,6 +39,11 @@ class ScannerImageInstrumentation : Instrumentation() {
         val folder = File(targetContext.cacheDir, "scanner-image-contracts").apply { mkdirs() }
         val previousSnapshots = targetContext.cacheDir.listFiles().orEmpty().filter { it.isFile && it.name.startsWith("pam-qr-") }.map { it.name }.toSet()
         try {
+            if (rotationOnly) {
+                verifyAnalysisFollowsRotation()
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner rotation: the analysis follows a quarter turn\n") })
+                return
+            }
             val module = QrImageModule(targetContext)
             verifyGeneration(module)
             if (generationOnly) {
