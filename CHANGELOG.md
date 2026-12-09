@@ -6,11 +6,13 @@
   rotation in place, so the CameraX `ImageAnalysis` outlived the rotation and kept the one it was
   bound with: ML Kit got each frame with the `rotationDegrees` of bind time, not of now. CameraX
   expects the app to update it when configChanges are overridden. While the scanner is in a
-  window, a `DisplayListener` (the display's rotation) and an `OrientationEventListener` (the
-  device's, for a locked orientation) update the analysis' `targetRotation`, and a rebind starts
-  with the current one; nothing listens while it is detached. `AnalysisRotation` maps the
-  device's degrees with the 45/135/225/315 boundaries of CameraX's orientation guide (JVM test).
-  Google Play's adaptive app quality, tier 3.
+  window, a turn of the display (the configuration change, or a `DisplayListener` for a
+  180-degree turn) and the device's rotation (`OrientationEventListener`, for a locked
+  orientation) update the analysis' `targetRotation`; each source moves it only when its own
+  value changes, so a display callback for refresh rate or HDR does not undo the device's
+  rotation. A rebind starts with the current one, and nothing listens while the scanner is
+  detached. `AnalysisRotation` maps the device's degrees with the 45/135/225/315 boundaries of
+  CameraX's orientation guide (JVM tests). Google Play's adaptive app quality, tier 3.
 
 ## 0.5.1 - 2026-11-17
 
