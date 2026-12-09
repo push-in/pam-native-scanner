@@ -3,6 +3,9 @@ package dev.pam.scanner
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.view.OrientationEventListener
+import android.view.Surface
 import android.view.View
 import android.widget.FrameLayout
 import androidx.camera.core.Camera
@@ -46,6 +49,26 @@ private class ScannerHost(context: Context) : FrameLayout(context) {
     private var boundPreview: Preview? = null
     private var boundAnalysis: ImageAnalysis? = null
 
+    // The Activity handles rotation in place, so the analysis use case outlives
+    // it and follows the rotation itself while this view is in a window: the
+    // display's, and the device's for a locked orientation (AnalysisRotation).
+    // ML Kit then gets frames with the rotation of now, not of bind time.
+    private var targetRotation = Surface.ROTATION_0
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+
+        override fun onDisplayRemoved(displayId: Int) = Unit
+
+        override fun onDisplayChanged(displayId: Int) {
+            display?.takeIf { it.displayId == displayId }?.let { followRotation(it.rotation) }
+        }
+    }
+    private val orientationListener = object : OrientationEventListener(context) {
+        override fun onOrientationChanged(orientation: Int) {
+            if (orientation != ORIENTATION_UNKNOWN) followRotation(AnalysisRotation.fromDeviceDegrees(orientation))
+        }
+    }
+
     init{addView(previewView,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT));requestModule();post{bind()}}
 
     /**
@@ -60,6 +83,24 @@ private class ScannerHost(context: Context) : FrameLayout(context) {
             )
         }
     }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        display?.let { followRotation(it.rotation) }
+        context.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, handler)
+        if (orientationListener.canDetectOrientation()) orientationListener.enable()
+    }
+
+    override fun onDetachedFromWindow() {
+        orientationListener.disable()
+        context.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
+        super.onDetachedFromWindow()
+    }
+
+    private fun followRotation(rotation: Int) {
+        targetRotation = rotation
+        boundAnalysis?.targetRotation = rotation
+    }
+
     fun update(values: Map<String, WireValue>) {
         if (released) return
         val nextFacing = values.integer("facing", 1)
@@ -105,6 +146,7 @@ private class ScannerHost(context: Context) : FrameLayout(context) {
                         it.surfaceProvider = previewView.surfaceProvider
                     }
                     val analysis = ImageAnalysis.Builder()
+                        .setTargetRotation(targetRotation)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build().also { it.setAnalyzer(executor, ::analyze) }
                     val selector = if (facing == 2L) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
