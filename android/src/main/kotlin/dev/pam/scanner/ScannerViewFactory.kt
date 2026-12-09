@@ -95,9 +95,10 @@ private class ScannerHost(context: Context) : FrameLayout(context) {
     }
 
     // PAM's Activity handles a rotation in place: every view gets the new
-    // configuration, and the view's display already reports the new rotation
-    // then. The display listener stays for a 180-degree turn, which changes no
-    // configuration.
+    // configuration, and the view's display reports the new rotation then,
+    // since it reads the Activity's configuration. The display listener runs
+    // before that, with the old rotation, so a quarter turn moves the target
+    // here. A 180-degree turn reaches neither (push-in/pam-team#410).
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         followDisplay()

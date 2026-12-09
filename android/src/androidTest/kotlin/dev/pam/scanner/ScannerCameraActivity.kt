@@ -6,7 +6,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 
-class ScannerCameraActivity : Activity(), LifecycleOwner {
+open class ScannerCameraActivity : Activity(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
     override fun getLifecycle(): Lifecycle = registry
 
@@ -40,3 +40,6 @@ class ScannerCameraActivity : Activity(), LifecycleOwner {
         super.onDestroy()
     }
 }
+
+/** The scanner's host for the rotation contract: rotates, and handles it in place. */
+class ScannerRotationActivity : ScannerCameraActivity()

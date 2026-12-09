@@ -5,5 +5,10 @@
             android:name="dev.pam.scanner.ScannerCameraActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <!-- Handles rotation in place, as PamActivity does, so the scanner view outlives it. -->
+        <activity
+            android:name="dev.pam.scanner.ScannerRotationActivity"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false" />
     </application>
 </manifest>
