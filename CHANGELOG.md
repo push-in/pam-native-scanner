@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-10
+
 - Android: the scanner's frames follow a rotation made while it is open. PAM's Activity handles
   rotation in place, so the CameraX `ImageAnalysis` outlived the rotation and kept the one it was
   bound with: ML Kit got each frame with the `rotationDegrees` of bind time, not of now. CameraX
