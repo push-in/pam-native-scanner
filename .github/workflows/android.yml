@@ -12,7 +12,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -70,6 +70,23 @@ jobs:
         with:
           name: scanner-image-instrumentation-apk
           path: android/build/outputs/apk/androidTest/debug/*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # A quarter turn of an Activity that handles rotation in place (as PAM's
+      # does): the bound analysis must follow it (push-in/pam-team#292).
+      - name: Run the rotation contract
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back emulated
+          script: sh .github/scripts/run-rotation-contract.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

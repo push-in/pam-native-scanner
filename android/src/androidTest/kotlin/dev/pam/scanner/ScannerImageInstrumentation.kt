@@ -2,13 +2,17 @@ package dev.pam.scanner
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.UiAutomation
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.Surface
 import android.view.ViewGroup
 import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.view.PreviewView
 import dev.pam.nativeapp.modules.ModuleCompletion
 import dev.pam.nativeapp.modules.ModuleResultStatus
@@ -22,8 +26,11 @@ import java.util.concurrent.TimeUnit
 
 class ScannerImageInstrumentation : Instrumentation() {
     private var generationOnly = false
+    /** Only the rotation contract: CI's emulator has a camera but no ML Kit model. */
+    private var rotationOnly = false
     override fun onCreate(arguments: Bundle?) {
         generationOnly = arguments?.getString("generationOnly") == "true"
+        rotationOnly = arguments?.getString("rotationOnly") == "true"
         super.onCreate(arguments)
         start()
     }
@@ -32,6 +39,11 @@ class ScannerImageInstrumentation : Instrumentation() {
         val folder = File(targetContext.cacheDir, "scanner-image-contracts").apply { mkdirs() }
         val previousSnapshots = targetContext.cacheDir.listFiles().orEmpty().filter { it.isFile && it.name.startsWith("pam-qr-") }.map { it.name }.toSet()
         try {
+            if (rotationOnly) {
+                verifyAnalysisFollowsRotation()
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner rotation: the analysis follows a quarter turn\n") })
+                return
+            }
             val module = QrImageModule(targetContext)
             verifyGeneration(module)
             if (generationOnly) {
@@ -63,7 +75,8 @@ class ScannerImageInstrumentation : Instrumentation() {
             val remainingSnapshots = targetContext.cacheDir.listFiles().orEmpty().filter { it.isFile && it.name.startsWith("pam-qr-") }.map { it.name }.toSet()
             check(remainingSnapshots == previousSnapshots) { "Image snapshots were not removed" }
             verifyPhysicalCameraLifecycle()
-            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner contracts: ML Kit images and physical camera lifecycle\n") })
+            verifyAnalysisFollowsRotation()
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner contracts: ML Kit images, physical camera lifecycle and rotation\n") })
         } catch (error: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "FAIL scanner image contracts: ${error.javaClass.simpleName}: ${error.message}\n") })
         } finally {
@@ -134,6 +147,69 @@ class ScannerImageInstrumentation : Instrumentation() {
         awaitStream(preview, PreviewView.StreamState.IDLE, "Released scanner kept the camera stream")
         val failures = synchronized(events) { events.filter { (it["event"] as? WireValue.Integer)?.value == 3L } }
         check(failures.isEmpty()) { "Camera emitted a native failure" }
+    }
+
+    /**
+     * PAM's Activity handles a rotation in place, so the analysis use case
+     * bound at open time outlives it, and CameraX expects the app to move its
+     * targetRotation: ML Kit gets each frame's rotationDegrees from it. After
+     * a quarter turn, the frames must be analysed with the new rotation, not
+     * with the one of bind time (push-in/pam-team#292).
+     */
+    @ExperimentalGetImage
+    private fun verifyAnalysisFollowsRotation() {
+        val automation = uiAutomation
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        try {
+            val activity = startActivitySync(
+                Intent(targetContext, ScannerRotationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as ScannerRotationActivity
+            val factory = ScannerViewFactory(activity)
+            lateinit var host: ViewGroup
+            runOnMainSync {
+                host = factory.create(activity) {} as ViewGroup
+                activity.setContentView(host)
+                factory.update(host, scannerProperties(enabled = true))
+            }
+            awaitStream(host.getChildAt(0) as PreviewView, PreviewView.StreamState.STREAMING, "Rotation scanner did not start")
+            val before = analysisRotation(host)
+            check(before == Surface.ROTATION_0) { "Analysis bound with rotation $before in portrait" }
+
+            val orientation = activity.resources.configuration.orientation
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            awaitTrue("the rotation reaches the activity (orientation $orientation)") {
+                activity.resources.configuration.orientation != orientation
+            }
+            check(!activity.isDestroyed) { "The activity was recreated instead of handling the rotation" }
+            check(activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+            awaitTrue("the analysis follows the quarter turn") { analysisRotation(host) == Surface.ROTATION_90 }
+
+            runOnMainSync { factory.release(host); activity.finish() }
+        } finally {
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+            automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        }
+    }
+
+    /** The bound analysis use case's targetRotation, which CameraX turns into each frame's rotationDegrees. */
+    private fun analysisRotation(host: ViewGroup): Int? {
+        var rotation: Int? = null
+        runOnMainSync {
+            val field = host.javaClass.getDeclaredField("boundAnalysis").apply { isAccessible = true }
+            rotation = (field.get(host) as ImageAnalysis?)?.targetRotation
+        }
+        return rotation
+    }
+
+    private fun awaitTrue(description: String, condition: () -> Boolean) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (condition()) return
+            Thread.sleep(50)
+        }
+        var display: Int? = null
+        runOnMainSync { display = (targetContext.getSystemService(android.hardware.display.DisplayManager::class.java))?.getDisplay(0)?.rotation }
+        error("timed out: $description (display rotation $display)")
     }
 
     private fun scannerProperties(enabled: Boolean): Map<String, WireValue> = mapOf(
