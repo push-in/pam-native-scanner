@@ -15,6 +15,12 @@
   with `pushinbr/pam-native-camera` and `pushinbr/pam-native-media`, so an app that installs more
   than one of them runs the CameraX version each was tested with. No code change.
 
+### Documentation
+
+- README: the PAM Native row of the requirements table says 1.53.0 to < 2.0.0, the range of
+  `pam-native.plugin.json`. It said 0.8.0 to < 2.0.0, so a project on an older core read that the
+  plugin was compatible and Composer and `pam` refused it (push-in/pam-team#147).
+
 ## 0.5.2 - 2026-12-10
 
 - Android: the scanner's frames follow a rotation made while it is open. PAM's Activity handles

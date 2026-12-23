@@ -70,7 +70,7 @@ The analyzer keeps only the latest frame, runs outside the UI thread, closes eve
 | --- | --- | --- |
 | Android | API 24+ | CameraX 1.7.0, ML Kit barcode scanning 17.3.0 (bundled), ZXing Core 3.5.4 |
 | iOS | 15.0+ | AVFoundation, Vision, ImageIO, Core Image |
-| PAM Native | 0.8.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
+| PAM Native | 1.53.0 to < 2.0.0 | From `pam-native.plugin.json`; PHP 8.5+ |
 
 <a id="requirements"></a>
 ## <picture><img src=".github/assets/icons/shield.svg" width="22" height="22" alt=""></picture> Permissions and requirements
