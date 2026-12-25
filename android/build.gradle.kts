@@ -16,9 +16,9 @@ android {
 dependencies {
     implementation("com.google.zxing:core:3.5.4")
     compileOnly(files(providers.gradleProperty("pamPluginApi").get()))
-    implementation("androidx.camera:camera-camera2:1.6.1")
-    implementation("androidx.camera:camera-lifecycle:1.6.1")
-    implementation("androidx.camera:camera-view:1.6.1")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
     // Unbundled ML Kit: Google Play services ships the barcode model, so the
     // app no longer carries libbarhopper (~5 MB per ABI) and its models.
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")

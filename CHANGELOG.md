@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- Android: CameraX 1.6.1 → 1.7.0 (`camera-camera2`, `camera-lifecycle`, `camera-view`), together
+  with `pushinbr/pam-native-camera` and `pushinbr/pam-native-media`, so an app that installs more
+  than one of them runs the CameraX version each was tested with. No code change.
+
 ## 0.5.2 - 2026-12-10
 
 - Android: the scanner's frames follow a rotation made while it is open. PAM's Activity handles
