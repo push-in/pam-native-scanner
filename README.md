@@ -111,6 +111,8 @@ Limits, cache rules and validation status: [docs/qr-images.md](docs/qr-images.md
 | `CameraFacing` | Select front or back camera. |
 | `QrImages` | Decode QR codes in selected images and generate QR images. |
 
+`onResult(Closure(ScanResult): void)` receives each detection. `onError(Closure(ScannerEventKind, string): void)` receives failures only: `ScannerEventKind::PermissionDenied` when the camera permission is missing and `ScannerEventKind::Failure` for camera or analyzer errors, each with a message. A detection never reaches `onError`; without `onResult` it is ignored. In `.pam` components, `@detected` and `@failure` map to the same two handlers.
+
 All coded states, kinds, and variants are sequential integer-backed enums. Use enum cases in application code; do not depend on raw wire numbers.
 
 <a id="production-rules"></a>

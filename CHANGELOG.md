@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- `ScannerView`: a scanner with an `onError` handler and no `onResult` (or a `<QrScanner>` with
+  `@failure` and no `@detected`) got every successful read as an error,
+  `onError(ScannerEventKind::Detected, 'Scanner failure')`. A detection now goes to `onResult`
+  only and is ignored without one; `onError` receives permission and camera failures only.
+
 ### Changed
 
 - Android: CameraX 1.6.1 → 1.7.0 (`camera-camera2`, `camera-lifecycle`, `camera-view`), together
