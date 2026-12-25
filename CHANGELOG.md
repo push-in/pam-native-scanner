@@ -8,6 +8,14 @@
   with `pushinbr/pam-native-camera` and `pushinbr/pam-native-media`, so an app that installs more
   than one of them runs the CameraX version each was tested with. No code change.
 
+### Tests
+
+- Android: the rotation contract also turns the display 180 degrees (landscape to upside-down
+  landscape) and checks that the analysis' `targetRotation` follows it. Such a turn changes only
+  the window configuration: the Activity gets no `onConfigurationChanged`, but its views do, and
+  the scanner view already followed it there since 0.5.2. The source comment that said otherwise
+  is corrected. No behaviour change.
+
 ## 0.5.2 - 2026-12-10
 
 - Android: the scanner's frames follow a rotation made while it is open. PAM's Activity handles

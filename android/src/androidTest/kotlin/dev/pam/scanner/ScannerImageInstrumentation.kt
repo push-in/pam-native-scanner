@@ -41,7 +41,7 @@ class ScannerImageInstrumentation : Instrumentation() {
         try {
             if (rotationOnly) {
                 verifyAnalysisFollowsRotation()
-                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner rotation: the analysis follows a quarter turn\n") })
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS scanner rotation: the analysis follows a quarter turn and a half turn\n") })
                 return
             }
             val module = QrImageModule(targetContext)
@@ -154,7 +154,8 @@ class ScannerImageInstrumentation : Instrumentation() {
      * bound at open time outlives it, and CameraX expects the app to move its
      * targetRotation: ML Kit gets each frame's rotationDegrees from it. After
      * a quarter turn, the frames must be analysed with the new rotation, not
-     * with the one of bind time (push-in/pam-team#292).
+     * with the one of bind time (push-in/pam-team#292), and after a half turn
+     * too (#410).
      */
     @ExperimentalGetImage
     private fun verifyAnalysisFollowsRotation() {
@@ -184,11 +185,26 @@ class ScannerImageInstrumentation : Instrumentation() {
             check(activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
             awaitTrue("the analysis follows the quarter turn") { analysisRotation(host) == Surface.ROTATION_90 }
 
+            // Landscape to upside-down landscape changes no public field of the
+            // configuration, so the activity gets no onConfigurationChanged; the
+            // analysis must still follow it (push-in/pam-team#410).
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_270)
+            awaitTrue("the display turns to the other landscape") { hostRotation(host) == Surface.ROTATION_270 }
+            check(!activity.isDestroyed) { "The activity was recreated instead of handling the half turn" }
+            awaitTrue("the analysis follows the half turn") { analysisRotation(host) == Surface.ROTATION_270 }
+
             runOnMainSync { factory.release(host); activity.finish() }
         } finally {
             automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
             automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
         }
+    }
+
+    /** The rotation the scanner view's display reports, which is the activity's (its resources). */
+    private fun hostRotation(host: ViewGroup): Int? {
+        var rotation: Int? = null
+        runOnMainSync { rotation = host.display?.rotation }
+        return rotation
     }
 
     /** The bound analysis use case's targetRotation, which CameraX turns into each frame's rotationDegrees. */
