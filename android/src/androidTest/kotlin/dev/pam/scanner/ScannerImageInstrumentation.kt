@@ -154,8 +154,7 @@ class ScannerImageInstrumentation : Instrumentation() {
      * bound at open time outlives it, and CameraX expects the app to move its
      * targetRotation: ML Kit gets each frame's rotationDegrees from it. After
      * a quarter turn, the frames must be analysed with the new rotation, not
-     * with the one of bind time (push-in/pam-team#292), and after a half turn
-     * too (#410).
+     * with the one of bind time, and after a half turn too.
      */
     @ExperimentalGetImage
     private fun verifyAnalysisFollowsRotation() {
@@ -187,7 +186,7 @@ class ScannerImageInstrumentation : Instrumentation() {
 
             // Landscape to upside-down landscape changes no public field of the
             // configuration, so the activity gets no onConfigurationChanged; the
-            // analysis must still follow it (push-in/pam-team#410).
+            // analysis must still follow it.
             automation.setRotation(UiAutomation.ROTATION_FREEZE_270)
             awaitTrue("the display turns to the other landscape") { hostRotation(host) == Surface.ROTATION_270 }
             check(!activity.isDestroyed) { "The activity was recreated instead of handling the half turn" }

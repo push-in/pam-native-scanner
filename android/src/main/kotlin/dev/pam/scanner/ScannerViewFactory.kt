@@ -101,7 +101,7 @@ private class ScannerHost(context: Context) : FrameLayout(context) {
     // 180-degree turn changes only the window configuration: the Activity gets
     // no onConfigurationChanged, but its views do (ViewRootImpl compares the
     // whole configuration), so it moves the target here too
-    // (push-in/pam-team#410, the instrumentation's rotation contract).
+    // (the instrumentation's rotation contract).
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         followDisplay()
